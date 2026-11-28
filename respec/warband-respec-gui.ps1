@@ -237,6 +237,12 @@ function Parse-Save([string]$path) {
         $baseSum = ($b0.attr | Measure-Object -Sum).Sum
         $skSum = 0; for ($s = 0; $s -lt 42; $s++) { $skSum += $cur.Skills[$s] }
         $skBase = ($b0.sk.Values | Measure-Object -Sum).Sum
+        # 可洗技能点 = min(技能差, 属性差)：属性点退回后重新加智力，游戏会再给技能点，
+        # 所以智力带来的那部分技能点不能一并退回，否则洗点会重复刷点
+        $skGain = $skSum - $skBase
+        $attrGain = $attrSum - $baseSum
+        if ($skGain -gt $attrGain) { $skGain = $attrGain }
+        if ($skGain -lt 0) { $skGain = 0 }
         $rs += [pscustomobject]@{
             Index      = $i
             Name       = $b0.name
@@ -244,7 +250,7 @@ function Parse-Save([string]$path) {
             Attrs      = ($cur.Attrs -join '/')
             AttrGain   = ($attrSum - $baseSum)
             SkillSum   = $skSum
-            SkillGain  = ($skSum - $skBase)
+            SkillGain  = $skGain
             MainStart  = $cur.Start
             CurStart   = $cur.Start
             CurAP      = $cur.AP
@@ -296,10 +302,19 @@ if ($Apply) {
             $vec = New-Object 'int[]' 42
             foreach ($k in $b0.sk.Keys) { $vec[$k] = $b0.sk[$k] }
             $skBase = ($b0.sk.Values | Measure-Object -Sum).Sum
+            $baseAttr = ($b0.attr | Measure-Object -Sum).Sum
             foreach ($rec in $recs) {
                 $curSk = 0
                 for ($s = 0; $s -lt 42; $s++) { $curSk += $rec.Skills[$s] }
-                [RParser]::WriteSkills($buf, $rec, $vec, ($rec.SP + ($curSk - $skBase)))
+                $gain = $curSk - $skBase
+                if ($doAttr) {
+                    # 属性一并洗时，技能点退回量封顶为属性点退回量（智力加成不重复发）
+                    $curAttr = ($rec.Attrs | Measure-Object -Sum).Sum
+                    $cap = $curAttr - $baseAttr
+                    if ($gain -gt $cap) { $gain = $cap }
+                }
+                if ($gain -lt 0) { $gain = 0 }
+                [RParser]::WriteSkills($buf, $rec, $vec, ($rec.SP + $gain))
             }
         }
         $done += 1
@@ -499,10 +514,19 @@ $btnRun.Add_Click({
                 $vec = New-Object 'int[]' 42
                 foreach ($k in $b0.sk.Keys) { $vec[$k] = $b0.sk[$k] }
                 $skBase = ($b0.sk.Values | Measure-Object -Sum).Sum
+                $baseAttr = ($b0.attr | Measure-Object -Sum).Sum
                 foreach ($rec in $recs) {
                     $curSk = 0
                     for ($s = 0; $s -lt 42; $s++) { $curSk += $rec.Skills[$s] }
-                    [RParser]::WriteSkills($buf, $rec, $vec, ($rec.SP + ($curSk - $skBase)))
+                    $gain = $curSk - $skBase
+                    if ($doAttr) {
+                        # 属性一并洗时，技能点退回量封顶为属性点退回量（智力加成不重复发）
+                        $curAttr = ($rec.Attrs | Measure-Object -Sum).Sum
+                        $cap = $curAttr - $baseAttr
+                        if ($gain -gt $cap) { $gain = $cap }
+                    }
+                    if ($gain -lt 0) { $gain = 0 }
+                    [RParser]::WriteSkills($buf, $rec, $vec, ($rec.SP + $gain))
                 }
             }
             $done += 1
