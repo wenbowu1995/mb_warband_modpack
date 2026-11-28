@@ -236,6 +236,7 @@ function Parse-Save([string]$path) {
         $attrSum = ($cur.Attrs | Measure-Object -Sum).Sum
         $baseSum = ($b0.attr | Measure-Object -Sum).Sum
         $skSum = 0; for ($s = 0; $s -lt 42; $s++) { $skSum += $cur.Skills[$s] }
+        $skBase = ($b0.sk.Values | Measure-Object -Sum).Sum
         $rs += [pscustomobject]@{
             Index      = $i
             Name       = $b0.name
@@ -243,7 +244,7 @@ function Parse-Save([string]$path) {
             Attrs      = ($cur.Attrs -join '/')
             AttrGain   = ($attrSum - $baseSum)
             SkillSum   = $skSum
-            SkillGain  = ($cur.Level - $b0.lvl)
+            SkillGain  = ($skSum - $skBase)
             MainStart  = $cur.Start
             CurStart   = $cur.Start
             CurAP      = $cur.AP
