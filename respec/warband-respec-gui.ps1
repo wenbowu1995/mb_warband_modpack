@@ -2,7 +2,8 @@
 <#
  骑砍战团 · 同伴洗点工具（GUI）
  - 自动扫描存档定位 16 个同伴（不写死偏移）
- - 每个同伴在存档里有两份记录（ns=256 领主版 + ns=0 当前版），两份一起改
+ - 存档里同一同伴可能被扫到两次（ns=256 带槽位版 + ns=0 纯 body 版，共享同一 body），按 body 去重
+ - 兼容新 WSE2 存档：部分同伴只写 ns=0 版，记录更短、相邻间距更大，不再要求 32 条连续
  - 可勾选单个/多个同伴，可只洗属性或只洗技能
  - 执行前自动备份
 #>
@@ -45,7 +46,7 @@ using System.Collections.Generic;
 using System.Text;
 
 public class Rec {
-    public int Start, NumSlots, AttrPos, SkOff, Level, SP, AP, PP;
+    public int Start, NumSlots, AttrPos, SkOff, Level, SP, AP, PP, SpPos, ApPos;
     public int[] Attrs = new int[4];
     public int[] Skills = new int[48];
 }
@@ -93,7 +94,9 @@ public static class RParser {
         if ((flags & TF_HERO) == 0) return null;
         q += 8 + 4;
         if (q + 16 > n) return null;
+        int spPos = q;
         int sp = BitConverter.ToInt32(b, q); q += 4;
+        int apPos = q;
         int ap = BitConverter.ToInt32(b, q); q += 4;
         int pp = BitConverter.ToInt32(b, q); q += 4;
         int lv = BitConverter.ToInt32(b, q); q += 4;
@@ -103,6 +106,7 @@ public static class RParser {
         r.Start = pos; r.NumSlots = ns; r.AttrPos = pos + 4 + ns * 8;
         r.SkOff = skOff; r.Attrs = at; r.Skills = sk;
         r.SP = sp; r.AP = ap; r.PP = pp; r.Level = lv;
+        r.SpPos = spPos; r.ApPos = apPos;
         return r;
     }
 
@@ -117,37 +121,38 @@ public static class RParser {
         return list;
     }
 
-    // 找连续 16 对（32 条）的同伴簇：每对 = ns>0 的主记录 + ns==0 的当前记录
-    public static List<List<Rec>> FindCompanionPairs(byte[] b) {
+    // 找 16 个同伴的 troop 记录。
+    // 同一 troop 在存档里可能被扫到两次：ns=256 版（带槽位数组）和 ns=0 版（纯 body），
+    // 两者 AttrPos 相同（指向同一 body），先按 AttrPos 去重。
+    // 新 WSE2 存档里部分同伴只写 ns=0 版，记录更短、相邻间距变大，故簇阈值放宽到 20000。
+    public static List<Rec> FindCompanions(byte[] b) {
         List<Rec> all = Scan(b);
-        List<List<Rec>> pairs = new List<List<Rec>>();
-        List<Rec> cur = new List<Rec>();
-        for (int i = 0; i < all.Count; i++) {
-            cur.Add(all[i]);
+        Dictionary<int, Rec> uniq = new Dictionary<int, Rec>();
+        foreach (Rec r in all) {
+            if (!uniq.ContainsKey(r.AttrPos)) uniq[r.AttrPos] = r;
         }
-        // 先按"相邻间隔<4000"聚簇
+        List<Rec> list = new List<Rec>();
+        foreach (Rec r in uniq.Values) list.Add(r);
+        list.Sort((x, y) => x.Start.CompareTo(y.Start));
+
+        // 按"相邻间隔<20000"聚簇
         List<List<Rec>> clusters = new List<List<Rec>>();
         List<Rec> c = new List<Rec>();
-        for (int i = 0; i < all.Count; i++) {
-            if (c.Count == 0) { c.Add(all[i]); continue; }
-            if (all[i].Start - c[c.Count - 1].Start < 4000) c.Add(all[i]);
-            else { clusters.Add(c); c = new List<Rec>(); c.Add(all[i]); }
+        for (int i = 0; i < list.Count; i++) {
+            if (c.Count == 0) { c.Add(list[i]); continue; }
+            if (list[i].Start - c[c.Count - 1].Start < 20000) c.Add(list[i]);
+            else { clusters.Add(c); c = new List<Rec>(); c.Add(list[i]); }
         }
         if (c.Count > 0) clusters.Add(c);
 
-        // 取长度最接近 32 的簇，两两配对
+        // 取长度最接近 16 的簇
         List<Rec> best = null;
         foreach (List<Rec> cl in clusters) {
             if (cl.Count < 2) continue;
-            if (best == null || Math.Abs(cl.Count - 32) < Math.Abs(best.Count - 32)) best = cl;
+            if (best == null || Math.Abs(cl.Count - 16) < Math.Abs(best.Count - 16)) best = cl;
         }
-        if (best == null) return pairs;
-        for (int i = 0; i + 1 < best.Count; i += 2) {
-            List<Rec> p = new List<Rec>();
-            p.Add(best[i]); p.Add(best[i + 1]);
-            pairs.Add(p);
-        }
-        return pairs;
+        if (best == null) return new List<Rec>();
+        return best;
     }
 
     public static void WriteAttrs(byte[] b, Rec r, int[] attr, int newAP) {
@@ -156,7 +161,7 @@ public static class RParser {
             Array.Copy(t, 0, b, r.AttrPos + 4 * i, 4);
         }
         byte[] ap = BitConverter.GetBytes(newAP);
-        Array.Copy(ap, 0, b, r.AttrPos + 292, 4);
+        Array.Copy(ap, 0, b, r.ApPos, 4);
     }
 
     public static void WriteSkills(byte[] b, Rec r, int[] sk42, int newSP) {
@@ -170,7 +175,7 @@ public static class RParser {
         }
         Array.Copy(raw, 0, b, r.SkOff, 24);
         byte[] sp = BitConverter.GetBytes(newSP);
-        Array.Copy(sp, 0, b, r.AttrPos + 288, 4);
+        Array.Copy(sp, 0, b, r.SpPos, 4);
     }
 }
 '@
@@ -182,10 +187,12 @@ function Find-SaveDir {
     $cands = New-Object System.Collections.Generic.List[string]
     $docs = [Environment]::GetFolderPath('MyDocuments')
     if ($docs) {
+        $cands.Add((Join-Path $docs 'Mount&Blade Warband WSE2\Native-Enhanced\Savegames'))
         $cands.Add((Join-Path $docs 'Mount&Blade Warband WSE2\Native\Savegames'))
         $cands.Add((Join-Path $docs 'Mount&Blade Warband\Native\Savegames'))
     }
     foreach ($p in @(
+        'E:\Users\Administrator\Documents\Mount&Blade Warband WSE2\Native-Enhanced\Savegames',
         'E:\Users\Administrator\Documents\Mount&Blade Warband WSE2\Native\Savegames'
     )) { $cands.Add($p) }
     foreach ($c in $cands) { if (Test-Path $c) { return $c } }
@@ -220,13 +227,11 @@ function Parse-Save([string]$path) {
     if (-not (Test-Path $path)) { throw "存档不存在：$path" }
     $b = [IO.File]::ReadAllBytes($path)
     $h = Read-Header $b
-    $pr = [RParser]::FindCompanionPairs($b)
-    if ($pr.Count -eq 0) { throw '未能识别出同伴记录（可能不是战团 Native 存档）。' }
+    $comps = [RParser]::FindCompanions($b)
+    if ($comps.Count -eq 0) { throw '未能识别出同伴记录（可能不是战团 Native 存档）。' }
     $rs = @()
-    for ($i = 0; $i -lt $pr.Count -and $i -lt $script:Base.Count; $i++) {
-        $p = $pr[$i]
-        $main = $p[0]                 # ns>0 主记录
-        $cur = if ($p[1].NumSlots -eq 0) { $p[1] } else { $p[0] }
+    for ($i = 0; $i -lt $comps.Count -and $i -lt $script:Base.Count; $i++) {
+        $cur = $comps[$i]
         $b0 = $script:Base[$i]
         $attrSum = ($cur.Attrs | Measure-Object -Sum).Sum
         $baseSum = ($b0.attr | Measure-Object -Sum).Sum
@@ -239,21 +244,21 @@ function Parse-Save([string]$path) {
             AttrGain   = ($attrSum - $baseSum)
             SkillSum   = $skSum
             SkillGain  = ($cur.Level - $b0.lvl)
-            MainStart  = $main.Start
+            MainStart  = $cur.Start
             CurStart   = $cur.Start
             CurAP      = $cur.AP
             CurSP      = $cur.SP
-            RecMain    = $main
+            RecMain    = $cur
             RecCur     = $cur
         }
     }
-    return @{ Path = $path; Bytes = $b; Header = $h; Pairs = $pr; Rows = $rs }
+    return @{ Path = $path; Bytes = $b; Header = $h; Companions = $comps; Rows = $rs }
 }
 
 $state = Parse-Save $SavePath
 $bytes = $state.Bytes
 $hdr   = $state.Header
-$pairs = $state.Pairs
+$comps = $state.Companions
 $rows  = $state.Rows
 
 # 在子进程里跑：-Silent 只打印结果（供命令行验证）
@@ -278,7 +283,7 @@ if ($Apply) {
     $done = 0
     foreach ($t in $rows) {
         $b0 = $script:Base[$t.Index]
-        $recs = @($t.RecCur, $t.RecMain)
+        $recs = @($t.RecCur)
         if ($doAttr) {
             $baseSum = ($b0.attr | Measure-Object -Sum).Sum
             foreach ($rec in $recs) {
@@ -479,7 +484,7 @@ $btnRun.Add_Click({
         $done = 0
         foreach ($t in $targets) {
             $b0 = $script:Base[$t.Index]
-            $recs = @($t.RecCur, $t.RecMain)
+            $recs = @($t.RecCur)
             if ($doAttr) {
                 $baseSum = ($b0.attr | Measure-Object -Sum).Sum
                 foreach ($rec in $recs) {
@@ -528,7 +533,7 @@ function Update-FromSave([string]$path) {
     $script:SavePath = $path
     $script:bytes    = $st.Bytes
     $script:hdr      = $st.Header
-    $script:pairs    = $st.Pairs
+    $script:comps    = $st.Companions
     $script:rows     = $st.Rows
     $lblSave.Text = ("存档：{0}   主角：{1} L{2}" -f (Split-Path $path -Leaf), $st.Header.Player, $st.Header.Level)
     $grid.Rows.Clear()
