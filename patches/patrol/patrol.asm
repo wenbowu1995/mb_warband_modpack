@@ -322,7 +322,8 @@ try_end
 # ---------- 一键升级（固定路线）：所有可升级士兵按文化终极兵种走向升阶 ----------
 #   需要 WSE2 扩展：party_stack_get_num_upgradeable / party_stack_upgrade
 #   reg0 = 升级前统计的可升级人数
-#   路线：默认第一路径；维基亚步卒走第二路径（射手线）、罗多克部落民走第二路径（弩手线）。
+#   路线：默认第一路径；维基亚步卒走第二路径（射手线）、罗多克部落民走第二路径（弩手线）、
+#   强盗（Bandit）走第二路径（土匪是死路，改走雇佣剑士线）。
 #   其余文化的第一路径正好通向：诺德皇家卫士 / 斯瓦迪亚骑士 / 萨兰德马穆鲁克 / 库吉特枪骑兵。
 : wb_troop_upgrade_fixed
 assign reg0 0
@@ -348,6 +349,11 @@ try_for_range :l21 0 20
     try_end
     try_begin
       eq :l4 {{TRP_RHODOK_TRIBESMAN}}
+      assign :l7 1
+    try_end
+    # 强盗（Bandit）第一分支是土匪（无后续），固定走第二分支 → 雇佣剑士线
+    try_begin
+      eq :l4 {{TRP_BANDIT}}
       assign :l7 1
     try_end
     party_stack_upgrade p_main_party :l2 :l5 :l7

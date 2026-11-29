@@ -613,7 +613,7 @@ function Apply-Patrol([string]$modDir) {
             $ti++
         }
     }
-    foreach ($tn in @('trp_vaegir_footman', 'trp_rhodok_tribesman')) {
+    foreach ($tn in @('trp_vaegir_footman', 'trp_rhodok_tribesman', 'trp_bandit')) {
         if (-not $trpTagOf.ContainsKey($tn)) { throw "troops.txt 里没有 $tn（一键升级固定路线需要）" }
     }
 
@@ -745,6 +745,7 @@ function Apply-Patrol([string]$modDir) {
         '{{VR_COST}}' = [string]$vrCost
         '{{TRP_VAEGIR_FOOTMAN}}' = $trpTagOf['trp_vaegir_footman']
         '{{TRP_RHODOK_TRIBESMAN}}' = $trpTagOf['trp_rhodok_tribesman']
+        '{{TRP_BANDIT}}' = $trpTagOf['trp_bandit']
         '{{CENTERS_BEGIN}}' = '648518346341351445'
         '{{CENTERS_END}}' = '648518346341351625'
         '{{VILLAGES_BEGIN}}' = '648518346341351515'
