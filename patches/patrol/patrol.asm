@@ -178,6 +178,36 @@ try_begin
   call_script {{SCRIPT_TAKE_TROOPS}} :l0 :l1 :l3
 try_end
 
+# ---------- 内部：回城自动补兵（目标 = min(城当前驻军 × 70%, 玩家队伍上限 × 70%)） ----------
+#   每次巡逻队回到母城时调用；从驻军抽兵补到目标人数，缺口 <= 0 不补
+: wb_patrol_auto_refill
+store_script_param :l0 1
+try_begin
+  party_get_slot :l1 :l0 {{SLOT_CENTER_PATROL}}
+  gt :l1 0
+  party_is_active :l1
+  party_get_template_id :l2 :l1
+  eq :l2 {{PT_PATROL}}
+  # 上限 1：城当前驻军 × 70%
+  party_get_num_companions :l3 :l0
+  val_mul :l3 70
+  val_div :l3 100
+  # 上限 2：玩家队伍上限 × 70%，两者取小
+  call_script {{SCRIPT_COMPANION_LIMIT}}
+  assign :l4 reg0
+  val_mul :l4 70
+  val_div :l4 100
+  try_begin
+    lt :l4 :l3
+    assign :l3 :l4
+  try_end
+  # 缺口 = 目标上限 - 巡逻队当前人数
+  party_get_num_companions :l5 :l1
+  val_sub :l3 :l5
+  gt :l3 0
+  call_script {{SCRIPT_TAKE_TROOPS}} :l0 :l1 :l3
+try_end
+
 # ---------- 调出驻军：城镇驻军 → 玩家队伍（优先最低等级，加到玩家队伍满员） ----------
 #   参数 1 = 城镇 party；reg0 = 实际调出人数
 #   每次从驻军里找等级最低的 stack 抽 min(空位, 该 stack 人数)，抽完再找下一档
@@ -487,6 +517,11 @@ try_for_range :l0 {{CENTERS_BEGIN}} {{CENTERS_END}}
     party_get_template_id :l2 :l1
     eq :l2 {{PT_PATROL}}
     party_get_slot :l3 :l1 4
+    # 每次回到母城就自动补兵（补到 min(驻军 70%, 玩家队伍上限 70%)）
+    try_begin
+      party_is_in_town :l1 :l0
+      call_script {{SCRIPT_AUTO_REFILL}} :l0
+    try_end
     try_begin
       eq :l3 4
       try_begin

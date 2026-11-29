@@ -719,7 +719,7 @@ function Apply-Patrol([string]$modDir) {
     }
     if ($costIdx -lt 0) { throw 'scripts.txt 里没有 game_get_upgrade_cost' }
     $costTag = [string]([uint64]936748722493063168 + [uint64]$costIdx)
-    foreach ($need in @('wb_patrol_recruit', 'wb_patrol_refill', 'wb_sell_prisoners', 'wb_patrol_tick', 'wb_patrol_dismiss', 'wb_patrol_wage', 'wb_patrol_status', 'wb_patrol_take_troops', 'wb_patrol_owned_center', 'wb_troop_pull', 'wb_troop_keep', 'wb_troop_keep_status', 'wb_troop_upgrade_fixed', 'wb_vr_pick', 'wb_vr_list', 'wb_vr_info', 'wb_vr_do', 'wb_vr_recruit_all')) {
+    foreach ($need in @('wb_patrol_recruit', 'wb_patrol_refill', 'wb_sell_prisoners', 'wb_patrol_tick', 'wb_patrol_dismiss', 'wb_patrol_wage', 'wb_patrol_status', 'wb_patrol_take_troops', 'wb_patrol_owned_center', 'wb_patrol_auto_refill', 'wb_troop_pull', 'wb_troop_keep', 'wb_troop_keep_status', 'wb_troop_upgrade_fixed', 'wb_vr_pick', 'wb_vr_list', 'wb_vr_info', 'wb_vr_do', 'wb_vr_recruit_all')) {
         if (-not $tagOf.ContainsKey($need)) { throw "patrol 补丁缺脚本 $need" }
     }
     $repl = @{
@@ -733,6 +733,7 @@ function Apply-Patrol([string]$modDir) {
         '{{QSTR_VR_NOFIT}}' = $qVrNofitId
         '{{QSTR_VR_LAST}}' = $qVrLastId
         '{{SCRIPT_TAKE_TROOPS}}' = $tagOf['wb_patrol_take_troops']
+        '{{SCRIPT_AUTO_REFILL}}' = $tagOf['wb_patrol_auto_refill']
         '{{SCRIPT_CALC_STRENGTH}}' = $calcTag
         '{{SCRIPT_COMPANION_LIMIT}}' = $limitTag
         '{{SCRIPT_UPGRADE_COST}}' = $costTag
