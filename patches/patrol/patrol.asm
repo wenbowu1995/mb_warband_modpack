@@ -7,6 +7,11 @@
 #   巡逻队 party 的 slot_party_ai_state(4)：4 = 巡逻中，15 = 追击，14 = 回城中
 #   有效性判断 = party_is_active + party_get_template_id == {{PT_PATROL}}
 #   队伍上限 = 玩家队伍人数的 70%；抽兵优先最高等级
+#
+# 队伍管理里的驻军双向调动（2026-11-29 新增）：
+#   调出驻军 = 城镇驻军 → 玩家队伍，每次抽当前最低等级，直到玩家队伍满员或驻军抽空
+#   留兵驻守 = 玩家队伍 → 城镇驻军，只移走玩家队伍里等级最高的那一档（低等级留在队伍）
+#   两者配合：城里低级兵调出来练，队里高级兵放回城守
 
 # ---------- 内部：从城镇驻军抽兵到目标队伍（优先最高等级），need 传参数 3 ----------
 : wb_patrol_take_troops
@@ -166,6 +171,147 @@ try_begin
   try_end
   gt :l3 0
   call_script {{SCRIPT_TAKE_TROOPS}} :l0 :l1 :l3
+try_end
+
+# ---------- 调出驻军：城镇驻军 → 玩家队伍（优先最低等级，加到玩家队伍满员） ----------
+#   参数 1 = 城镇 party；reg0 = 实际调出人数
+#   每次从驻军里找等级最低的 stack 抽 min(空位, 该 stack 人数)，抽完再找下一档
+: wb_troop_pull
+store_script_param :l0 1
+assign reg0 0
+try_begin
+  party_slot_eq :l0 7 trp_player
+  party_get_free_companions_capacity :l1 p_main_party
+  gt :l1 0
+  try_for_range :l2 0 10000
+    gt :l1 0
+    party_get_num_companion_stacks :l3 :l0
+    assign :l4 -1
+    assign :l5 999999
+    try_for_range :l6 0 :l3
+      party_stack_get_troop_id :l7 :l0 :l6
+      neg|troop_is_hero :l7
+      party_stack_get_size :l8 :l0 :l6
+      gt :l8 0
+      store_character_level :l9 :l7
+      lt :l9 :l5
+      assign :l5 :l9
+      assign :l4 :l6
+    try_end
+    try_begin
+      ge :l4 0
+      party_stack_get_troop_id :l7 :l0 :l4
+      party_stack_get_size :l8 :l0 :l4
+      try_begin
+        lt :l8 :l1
+        assign :l10 :l8
+      else_try
+        assign :l10 :l1
+      try_end
+      gt :l10 0
+      party_remove_members :l0 :l7 :l10
+      party_add_members p_main_party :l7 :l10
+      val_sub :l1 :l10
+      val_add reg0 :l10
+      le :l1 0
+      assign :l2 10000
+    else_try
+      # 驻军里已没有非英雄士兵：结束
+      assign :l2 10000
+    try_end
+  try_end
+  try_begin
+    gt reg0 0
+    str_store_party_name s55 :l0
+    assign {{MSG_T}} 30
+    assign {{MSG_A}} reg0
+  try_end
+try_end
+
+# ---------- 内部：留兵驻守是否可用（reg0 = 1 可用；0 = 队里只有一个等级档） ----------
+: wb_troop_keep_status
+store_script_param :l0 1
+assign reg0 0
+party_get_num_companion_stacks :l3 p_main_party
+assign :l1 999999
+assign :l2 -1
+try_for_range :l4 0 :l3
+  party_stack_get_troop_id :l5 p_main_party :l4
+  neg|troop_is_hero :l5
+  party_stack_get_size :l6 p_main_party :l4
+  gt :l6 0
+  store_character_level :l7 :l5
+  try_begin
+    lt :l7 :l1
+    assign :l1 :l7
+  try_end
+  try_begin
+    gt :l7 :l2
+    assign :l2 :l7
+  try_end
+try_end
+try_begin
+  ge :l2 1
+  lt :l1 :l2
+  party_slot_eq :l0 7 trp_player
+  assign reg0 1
+try_end
+
+# ---------- 留兵驻守：玩家队伍 → 城镇驻军，只移走等级最高的那一档 ----------
+#   参数 1 = 城镇 party；reg0 = 实际留兵数
+#   队伍里只有一个等级档时不动（避免把整支队伍都放进城），提示 32
+: wb_troop_keep
+store_script_param :l0 1
+assign reg0 0
+try_begin
+  party_slot_eq :l0 7 trp_player
+  party_get_num_companion_stacks :l3 p_main_party
+  assign :l1 999999
+  assign :l2 -1
+  try_for_range :l4 0 :l3
+    party_stack_get_troop_id :l5 p_main_party :l4
+    neg|troop_is_hero :l5
+    party_stack_get_size :l6 p_main_party :l4
+    gt :l6 0
+    store_character_level :l7 :l5
+    try_begin
+      lt :l7 :l1
+      assign :l1 :l7
+    try_end
+    try_begin
+      gt :l7 :l2
+      assign :l2 :l7
+    try_end
+  try_end
+  try_begin
+    lt :l1 :l2
+    # 倒序遍历：移走/并入新 stack 不影响尚未处理的更小索引
+    party_get_num_companion_stacks :l3 p_main_party
+    assign :l4 :l3
+    try_for_range :l5 0 :l3
+      val_sub :l4 1
+      party_stack_get_troop_id :l6 p_main_party :l4
+      neg|troop_is_hero :l6
+      party_stack_get_size :l7 p_main_party :l4
+      gt :l7 0
+      store_character_level :l8 :l6
+      eq :l8 :l2
+      party_remove_members p_main_party :l6 :l7
+      party_add_members :l0 :l6 :l7
+      val_add reg0 :l7
+    try_end
+    try_begin
+      gt reg0 0
+      str_store_party_name s55 :l0
+      assign {{MSG_T}} 31
+      assign {{MSG_A}} reg0
+    try_end
+  else_try
+    try_begin
+      gt :l2 0
+      assign {{MSG_T}} 32
+    try_end
+  try_end
 try_end
 
 # ---------- 一键卖出俘虏（玩家队伍俘虏 + 该城俘虏，英雄除外） ----------

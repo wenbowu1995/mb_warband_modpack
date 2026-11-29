@@ -696,7 +696,7 @@ function Apply-Patrol([string]$modDir) {
     }
     if ($limitIdx -lt 0) { throw 'scripts.txt 里没有 game_get_party_companion_limit' }
     $limitTag = [string]([uint64]936748722493063168 + [uint64]$limitIdx)
-    foreach ($need in @('wb_patrol_recruit', 'wb_patrol_refill', 'wb_sell_prisoners', 'wb_patrol_tick', 'wb_patrol_dismiss', 'wb_patrol_wage', 'wb_patrol_status', 'wb_patrol_take_troops', 'wb_patrol_owned_center', 'wb_vr_pick', 'wb_vr_list', 'wb_vr_info', 'wb_vr_do', 'wb_vr_recruit_all')) {
+    foreach ($need in @('wb_patrol_recruit', 'wb_patrol_refill', 'wb_sell_prisoners', 'wb_patrol_tick', 'wb_patrol_dismiss', 'wb_patrol_wage', 'wb_patrol_status', 'wb_patrol_take_troops', 'wb_patrol_owned_center', 'wb_troop_pull', 'wb_troop_keep', 'wb_troop_keep_status', 'wb_vr_pick', 'wb_vr_list', 'wb_vr_info', 'wb_vr_do', 'wb_vr_recruit_all')) {
         if (-not $tagOf.ContainsKey($need)) { throw "patrol 补丁缺脚本 $need" }
     }
     $repl = @{
@@ -826,6 +826,25 @@ function Apply-Patrol([string]$modDir) {
     $a4 = '1 2 ' + $tagOf['wb_sell_prisoners'] + ' ' + $townVar
     $cityOpts.Add('mno_wb_sell_prisoners ' + $c4.Count + ' ' + (($c4 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Sell_all_prisoners 1 ' + $a4 + ' .')
 
+    # 4.2a) 驻军双向调动：调出驻军（优先最低等级，加到玩家队伍满员）/ 留兵驻守（只移最高等级档）
+    $keepStatusTag = $tagOf['wb_troop_keep_status']
+    $c6 = @(
+        @('541', '3', $townVar, '7', $TRP),
+        @('1601', '2', $l2, $townVar),
+        @('30', '2', $l2, '1'),
+        @('1633', '2', $l3, '648518346341351424'),
+        @('30', '2', $l3, '1')
+    )
+    $a6 = '1 2 ' + $tagOf['wb_troop_pull'] + ' ' + $townVar
+    $cityOpts.Add('mno_wb_troop_pull ' + $c6.Count + ' ' + (($c6 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Call_in_garrison_troops 1 ' + $a6 + ' .')
+    $c7 = @(
+        @('541', '3', $townVar, '7', $TRP),
+        @('1', '2', $keepStatusTag, $townVar),
+        @('31', '2', $REG0, '1')
+    )
+    $a7 = '1 2 ' + $tagOf['wb_troop_keep'] + ' ' + $townVar
+    $cityOpts.Add('mno_wb_troop_keep ' + $c7.Count + ' ' + (($c7 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Leave_highest_level_troops_to_garrison 1 ' + $a7 + ' .')
+
     # 4.2b) 村庄征募入口 + 两个子菜单（列表 / 确认）
     #      菜单 A 的正文 s1 与按钮 s2..s9 由 wb_vr_list 在 init 里生成（同 mentor 列表的做法）
     $vrListTag = [string]($TAG_MENU + [uint64]($mCount + 1))
@@ -849,6 +868,8 @@ function Apply-Patrol([string]$modDir) {
         ('mno_wb_vr_cancel 0 Forget_it 1 2060 1 ' + $vrListTag + ' .')
     )
 
+    # 菜单定义行末尾的选项数必须与选项实际数量一致（新增选项后不能写死）
+    $cityDef = 'menu_wb_patrol_city 0 {s1} none 1 2330 2 1 ' + $townVar + ' ' + [string]$cityOpts.Count
     $mBody = @($mRows | Select-Object -SkipLast 1)
     $mBody += @($cityDef, (' ' + ($cityOpts -join ' ')))
     $mBody += @($vrListDef, (' ' + ($vrListOpts -join ' ')))
@@ -878,6 +899,8 @@ function Apply-Patrol([string]$modDir) {
                 ('mno_wb_patrol_refill|给 巡 逻 队 拨 兵 （{0} 名 驻 军）' -f $refill),
                 'mno_wb_sell_prisoners|卖 出 全 部 俘 虏',
                 'mno_wb_patrol_dismiss|解 散 巡 逻 队',
+                'mno_wb_troop_pull|调 出 驻 军 （ 优 先 低 等 级 ， 加 满 为 止 ）',
+                'mno_wb_troop_keep|留 兵 驻 守 （ 只 留 最 高 等 级 ）',
                 'mno_wb_patrol_mgmt|队 伍 管 理',
                 'mno_wb_patrol_back|返 回',
                 'mno_wb_vr_open|征 募 村 庄 士 兵',
@@ -910,7 +933,7 @@ function Apply-Patrol([string]$modDir) {
         }
     }
 
-    Write-ModpackLog ("[patrol] 巡逻队：招募 {0} 第纳尔 + {1} 驻军；拨兵 {2}；俘虏阈值 {3}；中心槽 {4}；村庄征募 {5} 第纳尔/名" -f $cost, $garrisonRecruit, $refill, $threshold, $slotCenter, $vrCost)
+    Write-ModpackLog ("[patrol] 巡逻队：招募 {0} 第纳尔 + {1} 驻军；拨兵 {2}；俘虏阈值 {3}；中心槽 {4}；村庄征募 {5} 第纳尔/名；驻军调出/留兵驻守（脚本 +3，菜单 +2）" -f $cost, $garrisonRecruit, $refill, $threshold, $slotCenter, $vrCost)
 }
 
 # ---------- 领主贷款 ----------

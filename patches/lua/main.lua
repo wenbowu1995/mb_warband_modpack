@@ -128,6 +128,12 @@ local function flush_message()
         show("从 " .. center .. " 征募了 " .. game.gvar.g_wb_msg_arg1 .. " 名志愿兵。")
     elseif t == 29 then
         show("共征募 " .. game.gvar.g_wb_msg_arg1 .. " 名志愿兵。")
+    elseif t == 30 then
+        show("从 " .. center .. " 调出了 " .. game.gvar.g_wb_msg_arg1 .. " 名驻军。")
+    elseif t == 31 then
+        show("留 " .. game.gvar.g_wb_msg_arg1 .. " 名最高等级部队驻守 " .. center .. "。")
+    elseif t == 32 then
+        show("队伍里只有一个等级的部队，没有可留驻的兵。")
     elseif t == 20 then
         show("传授停止。")
     end
