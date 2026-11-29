@@ -864,7 +864,10 @@ function Apply-Patrol([string]$modDir) {
     $cityOpts.Add('mno_wb_troop_keep ' + $c7.Count + ' ' + (($c7 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Leave_highest_level_troops_to_garrison 1 ' + $a7 + ' .')
 
     # 4.2a2) 一键升级（固定路线）：只升经验够的兵，分支按六国终极兵种固定
-    $c8 = @(@('541', '3', $townVar, '7', $TRP))
+    # 单条件时用一元逗号阻止 @() 把内层数组压平（否则条件数会变成 5，菜单加载 OOM）
+    $c8 = @(
+        ,@('541', '3', $townVar, '7', $TRP)
+    )
     $a8 = '1 2 ' + $tagOf['wb_troop_upgrade_fixed'] + ' ' + $townVar
     $cityOpts.Add('mno_wb_troop_upgrade ' + $c8.Count + ' ' + (($c8 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Upgrade_all_troops_fixed_route 1 ' + $a8 + ' .')
 

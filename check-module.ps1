@@ -83,6 +83,22 @@ function Check-Menus([string]$dir) {
     if (-not [int]::TryParse($rows[1].Trim(), [ref]$n)) { Report $false 'menus.txt 第 2 行不是菜单数量'; return }
     $menuRows = @($rows | Where-Object { $_ -match '^menu_' })
     Report ($menuRows.Count -eq $n) "menus.txt：菜单 $($menuRows.Count) 个，应为 $n 个"
+
+    # 菜单定义行末尾的选项数必须等于选项行里 mno_ 的个数。
+    # 只数菜单行数不够：定义行写死 6、实际 8 个选项时，进游戏 Loading menus 直接 OOM。
+    $bad = 0
+    for ($i = 0; $i -lt $rows.Count; $i++) {
+        if ($rows[$i] -match '^menu_') {
+            $t = @($rows[$i].Trim() -split '\s+')
+            $optN = 0
+            if (-not [int]::TryParse($t[$t.Count - 1], [ref]$optN)) { $bad++; Write-Host "  [X] 第 $($i + 1) 行：菜单定义末尾不是选项数"; continue }
+            $optLine = ''
+            if ($i + 1 -lt $rows.Count) { $optLine = $rows[$i + 1] }
+            $cnt = [regex]::Matches($optLine, '(?:^|\s)mno_[A-Za-z0-9_]+\s+\d+').Count
+            if ($cnt -ne $optN) { $bad++; Write-Host "  [X] 第 $($i + 1) 行：声明选项 $optN，实际 $cnt" }
+        }
+    }
+    Report ($bad -eq 0) "menus.txt：菜单选项数与选项行一致（异常 $bad）"
 }
 
 function Check-Vars([string]$dir) {
