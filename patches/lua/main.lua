@@ -135,9 +135,11 @@ local function flush_message()
     elseif t == 32 then
         show("队伍里只有一个等级的部队，没有可留驻的兵。")
     elseif t == 33 then
-        show("一键升级完成：" .. game.gvar.g_wb_msg_arg1 .. " 名可升级士兵已升阶。")
+        show("一键升级完成：" .. game.gvar.g_wb_msg_arg1 .. " 名可升级士兵已升阶，花费 " .. game.gvar.g_wb_msg_arg2 .. " 第纳尔。")
     elseif t == 34 then
         show("没有可升级的士兵。")
+    elseif t == 35 then
+        show("金币不足，无法升级。")
     elseif t == 20 then
         show("传授停止。")
     end

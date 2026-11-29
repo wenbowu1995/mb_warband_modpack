@@ -186,7 +186,11 @@ store_script_param :l0 1
 assign reg0 0
 try_begin
   party_slot_eq :l0 7 trp_player
-  party_get_free_companions_capacity :l1 p_main_party
+  # 空位 = 玩家队伍人数上限 - 当前人数（显式算到上限为止）
+  call_script {{SCRIPT_COMPANION_LIMIT}}
+  assign :l1 reg0
+  party_get_num_companions :l3 p_main_party
+  val_sub :l1 :l3
   gt :l1 0
   try_for_range :l2 0 10000
     gt :l1 0
@@ -321,17 +325,22 @@ try_end
 
 # ---------- 一键升级（固定路线）：所有可升级士兵按文化终极兵种走向升阶 ----------
 #   需要 WSE2 扩展：party_stack_get_num_upgradeable / party_stack_upgrade
-#   reg0 = 升级前统计的可升级人数
+#   每个兵按原生 game_get_upgrade_cost 扣金币（10/20/40/80/120/160/200，按兵种等级）
+#   金币不足时只升买得起的部分；reg0 = 实际升级人数
+#   消息：33 = 完成（arg1 人数、arg2 花费）；35 = 金币不足；34 = 没有可升级的兵
 #   路线：默认第一路径；维基亚步卒走第二路径（射手线）、罗多克部落民走第二路径（弩手线）、
 #   强盗（Bandit）走第二路径（土匪是死路，改走雇佣剑士线）。
 #   其余文化的第一路径正好通向：诺德皇家卫士 / 斯瓦迪亚骑士 / 萨兰德马穆鲁克 / 库吉特枪骑兵。
 : wb_troop_upgrade_fixed
-assign reg0 0
+# 先统计升级前的可升级总数（用于区分「没有可升级」和「金币不足」）
+assign :l31 0
 party_get_num_companion_stacks :l1 p_main_party
 try_for_range :l2 0 :l1
   party_stack_get_num_upgradeable :l3 p_main_party :l2
-  val_add reg0 :l3
+  val_add :l31 :l3
 try_end
+assign :l12 0
+assign :l30 0
 try_for_range :l21 0 20
   assign :l22 0
   party_get_num_companion_stacks :l1 p_main_party
@@ -356,16 +365,38 @@ try_for_range :l21 0 20
       eq :l4 {{TRP_BANDIT}}
       assign :l7 1
     try_end
-    party_stack_upgrade p_main_party :l2 :l5 :l7
+    # 单价：原生脚本按兵种等级返回 10/20/40/80/120/160/200
+    call_script {{SCRIPT_UPGRADE_COST}} :l4
+    assign :l8 reg0
+    gt :l8 0
+    # 金币够买几个
+    store_troop_gold :l9 trp_player
+    store_div :l10 :l9 :l8
+    gt :l10 0
+    try_begin
+      lt :l5 :l10
+      assign :l10 :l5
+    try_end
+    gt :l10 0
+    store_mul :l11 :l10 :l8
+    troop_remove_gold trp_player :l11
+    party_stack_upgrade p_main_party :l2 :l10 :l7
+    val_add :l12 :l10
+    val_add :l30 :l11
     assign :l22 1
   try_end
   eq :l22 0
   assign :l21 20
 try_end
+assign reg0 :l12
 try_begin
-  gt reg0 0
+  gt :l12 0
   assign {{MSG_T}} 33
-  assign {{MSG_A}} reg0
+  assign {{MSG_A}} :l12
+  assign {{MSG_A2}} :l30
+else_try
+  gt :l31 0
+  assign {{MSG_T}} 35
 else_try
   assign {{MSG_T}} 34
 try_end

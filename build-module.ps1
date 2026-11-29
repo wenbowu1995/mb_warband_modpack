@@ -621,7 +621,7 @@ function Apply-Patrol([string]$modDir) {
     $vPath2 = Join-Path $modDir 'variables.txt'
     $varList = @([IO.File]::ReadAllText($vPath2, $enc) -split "\r?\n" | Where-Object { $_.Trim() -ne '' })
     $msgIdx = @{}
-    foreach ($vn in @('g_wb_msg_type', 'g_wb_msg_arg1')) {
+    foreach ($vn in @('g_wb_msg_type', 'g_wb_msg_arg1', 'g_wb_msg_arg2')) {
         $found = -1
         for ($i = 0; $i -lt $varList.Count; $i++) { if ($varList[$i].Trim() -eq $vn) { $found = $i; break } }
         if ($found -lt 0) { throw "variables.txt 里没有 $vn（先跑 Apply-MsgVars）" }
@@ -631,6 +631,7 @@ function Apply-Patrol([string]$modDir) {
     $r15 = '1224979098644774915'; $r16 = '1224979098644774916'; $r17 = '1224979098644774917'
     $msgT = [string]($TAG_VAR + $msgIdx['g_wb_msg_type'])
     $msgA = [string]($TAG_VAR + $msgIdx['g_wb_msg_arg1'])
+    $msgA2 = [string]($TAG_VAR + $msgIdx['g_wb_msg_arg2'])
 
     # 村庄征募变量（计数/选中序号/上次征募人数/可征募标记）
     $vrIdx = @{}
@@ -711,6 +712,13 @@ function Apply-Patrol([string]$modDir) {
     }
     if ($limitIdx -lt 0) { throw 'scripts.txt 里没有 game_get_party_companion_limit' }
     $limitTag = [string]([uint64]936748722493063168 + [uint64]$limitIdx)
+    # 原生脚本 game_get_upgrade_cost 的 tag（一键升级按兵种等级扣金币）
+    $costIdx = -1
+    for ($i = 0; $i -lt $n; $i++) {
+        if (($scRows[2 + 2 * $i].Trim() -split "\s+")[0] -eq 'game_get_upgrade_cost') { $costIdx = $i; break }
+    }
+    if ($costIdx -lt 0) { throw 'scripts.txt 里没有 game_get_upgrade_cost' }
+    $costTag = [string]([uint64]936748722493063168 + [uint64]$costIdx)
     foreach ($need in @('wb_patrol_recruit', 'wb_patrol_refill', 'wb_sell_prisoners', 'wb_patrol_tick', 'wb_patrol_dismiss', 'wb_patrol_wage', 'wb_patrol_status', 'wb_patrol_take_troops', 'wb_patrol_owned_center', 'wb_troop_pull', 'wb_troop_keep', 'wb_troop_keep_status', 'wb_troop_upgrade_fixed', 'wb_vr_pick', 'wb_vr_list', 'wb_vr_info', 'wb_vr_do', 'wb_vr_recruit_all')) {
         if (-not $tagOf.ContainsKey($need)) { throw "patrol 补丁缺脚本 $need" }
     }
@@ -727,6 +735,8 @@ function Apply-Patrol([string]$modDir) {
         '{{SCRIPT_TAKE_TROOPS}}' = $tagOf['wb_patrol_take_troops']
         '{{SCRIPT_CALC_STRENGTH}}' = $calcTag
         '{{SCRIPT_COMPANION_LIMIT}}' = $limitTag
+        '{{SCRIPT_UPGRADE_COST}}' = $costTag
+        '{{MSG_A2}}' = $msgA2
         '{{SCRIPT_VR_PICK}}' = $tagOf['wb_vr_pick']
         '{{VAR_VR_COUNT}}' = $vrCountVar
         '{{VAR_VR_K}}' = $vrKVar
