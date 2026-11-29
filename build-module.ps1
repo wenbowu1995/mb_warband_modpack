@@ -796,25 +796,28 @@ function Apply-Patrol([string]$modDir) {
     $l0 = '1224979098644774912'; $l1 = '1224979098644774913'; $l2 = '1224979098644774914'; $l3 = '1224979098644774915'
     $stTag = $tagOf['wb_patrol_status']
 
-    # 4.1) menu_town 选项数 +1，追加「队伍管理」
-    $t = $mRows[$townLine].Trim() -split '\s+'
-    $optCount = 0
-    if (-not [int]::TryParse($t[$t.Count - 1], [ref]$optCount)) { throw 'menu_town 行末不是选项数' }
-    $mRows[$townLine] = (($t[0..($t.Count - 2)] -join ' ') + ' ' + [string]($optCount + 1))
-    $mgmtOpt = 'mno_wb_patrol_mgmt 1 541 3 ' + $townVar + ' 7 ' + $TRP + ' Patrol_management 1 2060 1 ' + $cityTag + ' .'
+    # 4.1) 把原版「管理驻军」(mno_castle_station_troops) 从 menu_town 移到「队伍管理」：
+    #      删除原选项，在它的原位置换成「队伍管理」入口；入口条件复用 garrison 的 34 条条件，
+    #      这样非城主人但有管理权限的情况也能进队伍管理。选项数量一删一加，保持不变。
     $optLine = $mRows[$townLine + 1]
-    # 锚点优先级：训练入口（骨架的 mno_town_training）→ 旧版 mentor 的 mno_town_mentor →
-    # 原生「在这里休息」（mno_castle_wait）。这样勾不勾训练功能都能找到插入位置。
-    $anchorName = ''
-    $anchorIdx = -1
-    foreach ($cand in @('mno_town_training', 'mno_town_mentor', 'mno_castle_wait')) {
-        $anchorIdx = $optLine.IndexOf($cand)
-        if ($anchorIdx -ge 0) { $anchorName = $cand; break }
-    }
-    if ($anchorIdx -lt 0) { throw 'menu_town 里找不到锚点选项（mno_town_training / mno_town_mentor / mno_castle_wait）' }
-    $dot = $optLine.IndexOf(' . ', $anchorIdx)
-    if ($dot -lt 0) { throw "找不到 $anchorName 选项结束标记" }
-    $mRows[$townLine + 1] = $optLine.Substring(0, $dot + 3) + ' ' + $mgmtOpt + $optLine.Substring($dot + 3)
+    $gStart = $optLine.IndexOf('mno_castle_station_troops')
+    if ($gStart -lt 0) { throw 'menu_town 里找不到 mno_castle_station_troops（原版「管理驻军」）' }
+    $gEnd = $optLine.IndexOf(' mno_', $gStart + 1)
+    if ($gEnd -lt 0) { $gEnd = $optLine.Length }
+    $garrisonOpt = $optLine.Substring($gStart, $gEnd - $gStart).Trim()
+    # 拆出 garrison 的条件（供「队伍管理」入口复用）
+    $gBody = $garrisonOpt.Substring('mno_castle_station_troops'.Length).Trim()
+    $textPos = $gBody.IndexOf('Manage_the_garrison_')
+    if ($textPos -lt 0) { throw 'mno_castle_station_troops 选项文本格式变了' }
+    $gCondPart = $gBody.Substring(0, $textPos).Trim()
+    $gCondTokens = @($gCondPart -split '\s+')
+    $gCondCount = [int]$gCondTokens[0]
+    $gConds = @($gCondTokens | Select-Object -Skip 1)
+    # 删除原 garrison 选项（数量一删一加，不单独改 menu_town 的数量行）
+    $optLine = ($optLine.Substring(0, $gStart) + $optLine.Substring($gEnd)).TrimEnd()
+    # 在原位置插入「队伍管理」入口
+    $mgmtOpt = 'mno_wb_patrol_mgmt ' + [string]$gCondCount + ' ' + ($gConds -join ' ') + ' Patrol_management 1 2060 1 ' + $cityTag + ' .'
+    $mRows[$townLine + 1] = $optLine.Substring(0, $gStart).TrimEnd() + ' ' + $mgmtOpt + ' ' + $optLine.Substring($gStart).TrimStart()
 
     # 4.2) 子菜单 menu_wb_patrol_city：招募 / 拨兵 / 解散 / 卖俘虏 / 征募村庄士兵 / 返回
     #      init 用 2330（str_store_party_name）把城名写进 s1（旧版写 2322 troop_name，对 party 不保险）
@@ -888,6 +891,8 @@ function Apply-Patrol([string]$modDir) {
     $vrConfirmTag = [string]($TAG_MENU + [uint64]($mCount + 2))
     $c5 = @('541', '3', $townVar, '7', $TRP)
     $cityOpts.Add('mno_wb_vr_open 1 ' + ($c5 -join ' ') + ' Recruit_from_villages 1 2060 1 ' + $vrListTag + ' .')
+    # 原版「管理驻军」选项移到队伍管理里（条件/动作原样保留）
+    $cityOpts.Add($garrisonOpt)
     $cityOpts.Add('mno_wb_patrol_back 0 Back 1 2060 1 ' + $townTag + ' .')
 
     $vrListDef = 'menu_wb_village_recruit 0 {s1} none 1 1 2 ' + $tagOf['wb_vr_list'] + ' ' + $townVar + ' 10'
@@ -906,7 +911,7 @@ function Apply-Patrol([string]$modDir) {
     )
 
     # 菜单定义行末尾的选项数必须与选项实际数量一致（新增选项后不能写死）
-    $cityDef = 'menu_wb_patrol_city 0 {s1} none 1 2330 2 1 ' + $townVar + ' ' + [string]$cityOpts.Count
+    $cityDef = 'menu_wb_patrol_city 0 {s1} none 2 2330 2 1 ' + $townVar + ' 2330 2 10 ' + $townVar + ' ' + [string]$cityOpts.Count
     $mBody = @($mRows | Select-Object -SkipLast 1)
     $mBody += @($cityDef, (' ' + ($cityOpts -join ' ')))
     $mBody += @($vrListDef, (' ' + ($vrListOpts -join ' ')))
