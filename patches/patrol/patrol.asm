@@ -58,7 +58,8 @@ try_begin
         assign :l6 :l8
       try_end
     try_end
-    gt :l6 0
+    # stack 索引 0 也合法：用 ge 0 判断（原先 gt 0 会让「最高等级兵恰在 stack 0」的城抽不出兵）
+    ge :l6 0
     party_stack_get_troop_id :l9 :l0 :l6
     party_stack_get_size :l10 :l0 :l6
     try_begin
