@@ -588,7 +588,7 @@ function Apply-Patrol([string]$modDir) {
     # 参数（params.md 巡逻队参数表）
     $md = Read-TextNoBom (Join-Path $PSScriptRoot 'params.md')
     $cost = 5000; $garrisonRecruit = 50; $refill = 20; $threshold = 20; $slotCenter = 238; $wage = 10; $wageHour = 168; $vrCost = 10
-    $patrolRadius = 10; $pursueDist = 10000
+    $patrolRadius = 10; $pursueDist = 5400
     foreach ($line in ($md -split "\r?\n")) {
         if ($line -match '^\|\s*巡逻队招募花费\s*\|\s*(\d+)\s*\|') { $cost = [int]$Matches[1] }
         if ($line -match '^\|\s*巡逻队招募抽兵数\s*\|\s*(\d+)\s*\|') { $garrisonRecruit = [int]$Matches[1] }
