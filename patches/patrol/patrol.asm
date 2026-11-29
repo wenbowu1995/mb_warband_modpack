@@ -499,7 +499,8 @@ try_for_range :l0 {{CENTERS_BEGIN}} {{CENTERS_END}}
       party_set_ai_initiative :l1 100
       party_set_flags :l1 65536 0
     try_end
-    # 扫描附近敌对队伍（与玩家队伍势力关系 < 0），实力不劣才追击
+    # 扫描母城附近敌对队伍（与玩家队伍势力关系 < 0），实力不劣才追击
+    # 距离以母城为圆心（不是巡逻队当前位置），避免被引着越追越远
     store_faction_of_party :l10 p_main_party
     party_get_slot :l11 :l1 4
     try_begin
@@ -518,7 +519,7 @@ try_for_range :l0 {{CENTERS_BEGIN}} {{CENTERS_END}}
         store_relation :l16 :l15 :l10
         lt :l16 0
         party_get_position pos1 :l14
-        party_get_position pos2 :l1
+        party_get_position pos2 :l0
         get_distance_between_positions_in_meters :l16 pos1 pos2
         lt :l16 {{PURSUE_DIST_M}}
         call_script {{SCRIPT_CALC_STRENGTH}} :l1 0
