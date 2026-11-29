@@ -12,6 +12,11 @@
 #   调出驻军 = 城镇驻军 → 玩家队伍，每次抽当前最低等级，直到玩家队伍满员或驻军抽空
 #   留兵驻守 = 玩家队伍 → 城镇驻军，只移走玩家队伍里等级最高的那一档（低等级留在队伍）
 #   两者配合：城里低级兵调出来练，队里高级兵放回城守
+#
+# 一键升级（固定路线，2026-11-29 新增）：
+#   用 WSE2 的 party_stack_get_num_upgradeable / party_stack_upgrade 只升"经验够了"的兵；
+#   默认走第一升级路线，维基亚步卒 / 罗多克部落民走第二路线，让六国兵种分别走向
+#   诺德皇家卫士 / 维基亚射手 / 罗多克射手 / 斯瓦迪亚骑士 / 萨兰德马穆鲁克 / 库吉特枪骑兵。
 
 # ---------- 内部：从城镇驻军抽兵到目标队伍（优先最高等级），need 传参数 3 ----------
 : wb_patrol_take_troops
@@ -312,6 +317,51 @@ try_begin
       assign {{MSG_T}} 32
     try_end
   try_end
+try_end
+
+# ---------- 一键升级（固定路线）：所有可升级士兵按文化终极兵种走向升阶 ----------
+#   需要 WSE2 扩展：party_stack_get_num_upgradeable / party_stack_upgrade
+#   reg0 = 升级前统计的可升级人数
+#   路线：默认第一路径；维基亚步卒走第二路径（射手线）、罗多克部落民走第二路径（弩手线）。
+#   其余文化的第一路径正好通向：诺德皇家卫士 / 斯瓦迪亚骑士 / 萨兰德马穆鲁克 / 库吉特枪骑兵。
+: wb_troop_upgrade_fixed
+assign reg0 0
+party_get_num_companion_stacks :l1 p_main_party
+try_for_range :l2 0 :l1
+  party_stack_get_num_upgradeable :l3 p_main_party :l2
+  val_add reg0 :l3
+try_end
+try_for_range :l21 0 20
+  assign :l22 0
+  party_get_num_companion_stacks :l1 p_main_party
+  assign :l2 :l1
+  try_for_range :l3 0 :l1
+    val_sub :l2 1
+    party_stack_get_troop_id :l4 p_main_party :l2
+    neg|troop_is_hero :l4
+    party_stack_get_num_upgradeable :l5 p_main_party :l2
+    gt :l5 0
+    assign :l7 0
+    try_begin
+      eq :l4 {{TRP_VAEGIR_FOOTMAN}}
+      assign :l7 1
+    try_end
+    try_begin
+      eq :l4 {{TRP_RHODOK_TRIBESMAN}}
+      assign :l7 1
+    try_end
+    party_stack_upgrade p_main_party :l2 :l5 :l7
+    assign :l22 1
+  try_end
+  eq :l22 0
+  assign :l21 20
+try_end
+try_begin
+  gt reg0 0
+  assign {{MSG_T}} 33
+  assign {{MSG_A}} reg0
+else_try
+  assign {{MSG_T}} 34
 try_end
 
 # ---------- 一键卖出俘虏（玩家队伍俘虏 + 该城俘虏，英雄除外） ----------

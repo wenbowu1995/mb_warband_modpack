@@ -134,6 +134,10 @@ local function flush_message()
         show("留 " .. game.gvar.g_wb_msg_arg1 .. " 名最高等级部队驻守 " .. center .. "。")
     elseif t == 32 then
         show("队伍里只有一个等级的部队，没有可留驻的兵。")
+    elseif t == 33 then
+        show("一键升级完成：" .. game.gvar.g_wb_msg_arg1 .. " 名可升级士兵已升阶。")
+    elseif t == 34 then
+        show("没有可升级的士兵。")
     elseif t == 20 then
         show("传授停止。")
     end

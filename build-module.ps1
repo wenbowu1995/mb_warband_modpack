@@ -602,6 +602,21 @@ function Apply-Patrol([string]$modDir) {
         if ($line -match '^\|\s*村庄征募每名费用\s*\|\s*(\d+)\s*\|') { $vrCost = [int]$Matches[1] }
     }
 
+    # 一键升级固定路线用到的兵种 tag（troops.txt 里 trp 名字行按出现顺序编号，0 起）
+    $troopRows = [IO.File]::ReadAllText((Join-Path $modDir 'troops.txt'), $enc) -split "\r?\n"
+    $trpTagOf = @{}
+    $ti = 0
+    foreach ($tr in $troopRows) {
+        if ($tr -match '^trp_[A-Za-z0-9_]+\s') {
+            $tid = (($tr.Trim() -split '\s+')[0])
+            $trpTagOf[$tid] = [string]([uint64]360287970189639680 + [uint64]$ti)
+            $ti++
+        }
+    }
+    foreach ($tn in @('trp_vaegir_footman', 'trp_rhodok_tribesman')) {
+        if (-not $trpTagOf.ContainsKey($tn)) { throw "troops.txt 里没有 $tn（一键升级固定路线需要）" }
+    }
+
     # 消息变量（g_wb_msg_type / g_wb_msg_arg1，由 Apply-MsgVars 建好，Lua 显示巡逻队工资）
     $vPath2 = Join-Path $modDir 'variables.txt'
     $varList = @([IO.File]::ReadAllText($vPath2, $enc) -split "\r?\n" | Where-Object { $_.Trim() -ne '' })
@@ -696,7 +711,7 @@ function Apply-Patrol([string]$modDir) {
     }
     if ($limitIdx -lt 0) { throw 'scripts.txt 里没有 game_get_party_companion_limit' }
     $limitTag = [string]([uint64]936748722493063168 + [uint64]$limitIdx)
-    foreach ($need in @('wb_patrol_recruit', 'wb_patrol_refill', 'wb_sell_prisoners', 'wb_patrol_tick', 'wb_patrol_dismiss', 'wb_patrol_wage', 'wb_patrol_status', 'wb_patrol_take_troops', 'wb_patrol_owned_center', 'wb_troop_pull', 'wb_troop_keep', 'wb_troop_keep_status', 'wb_vr_pick', 'wb_vr_list', 'wb_vr_info', 'wb_vr_do', 'wb_vr_recruit_all')) {
+    foreach ($need in @('wb_patrol_recruit', 'wb_patrol_refill', 'wb_sell_prisoners', 'wb_patrol_tick', 'wb_patrol_dismiss', 'wb_patrol_wage', 'wb_patrol_status', 'wb_patrol_take_troops', 'wb_patrol_owned_center', 'wb_troop_pull', 'wb_troop_keep', 'wb_troop_keep_status', 'wb_troop_upgrade_fixed', 'wb_vr_pick', 'wb_vr_list', 'wb_vr_info', 'wb_vr_do', 'wb_vr_recruit_all')) {
         if (-not $tagOf.ContainsKey($need)) { throw "patrol 补丁缺脚本 $need" }
     }
     $repl = @{
@@ -728,6 +743,8 @@ function Apply-Patrol([string]$modDir) {
         '{{REFILL_GARRISON}}' = [string]$refill
         '{{PRISONER_THRESHOLD}}' = [string]$threshold
         '{{VR_COST}}' = [string]$vrCost
+        '{{TRP_VAEGIR_FOOTMAN}}' = $trpTagOf['trp_vaegir_footman']
+        '{{TRP_RHODOK_TRIBESMAN}}' = $trpTagOf['trp_rhodok_tribesman']
         '{{CENTERS_BEGIN}}' = '648518346341351445'
         '{{CENTERS_END}}' = '648518346341351625'
         '{{VILLAGES_BEGIN}}' = '648518346341351515'
@@ -845,6 +862,11 @@ function Apply-Patrol([string]$modDir) {
     $a7 = '1 2 ' + $tagOf['wb_troop_keep'] + ' ' + $townVar
     $cityOpts.Add('mno_wb_troop_keep ' + $c7.Count + ' ' + (($c7 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Leave_highest_level_troops_to_garrison 1 ' + $a7 + ' .')
 
+    # 4.2a2) 一键升级（固定路线）：只升经验够的兵，分支按六国终极兵种固定
+    $c8 = @(@('541', '3', $townVar, '7', $TRP))
+    $a8 = '1 2 ' + $tagOf['wb_troop_upgrade_fixed'] + ' ' + $townVar
+    $cityOpts.Add('mno_wb_troop_upgrade ' + $c8.Count + ' ' + (($c8 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Upgrade_all_troops_fixed_route 1 ' + $a8 + ' .')
+
     # 4.2b) 村庄征募入口 + 两个子菜单（列表 / 确认）
     #      菜单 A 的正文 s1 与按钮 s2..s9 由 wb_vr_list 在 init 里生成（同 mentor 列表的做法）
     $vrListTag = [string]($TAG_MENU + [uint64]($mCount + 1))
@@ -901,6 +923,7 @@ function Apply-Patrol([string]$modDir) {
                 'mno_wb_patrol_dismiss|解 散 巡 逻 队',
                 'mno_wb_troop_pull|调 出 驻 军 （ 优 先 低 等 级 ， 加 满 为 止 ）',
                 'mno_wb_troop_keep|留 兵 驻 守 （ 只 留 最 高 等 级 ）',
+                'mno_wb_troop_upgrade|一 键 升 级 （ 固 定 路 线 ）',
                 'mno_wb_patrol_mgmt|队 伍 管 理',
                 'mno_wb_patrol_back|返 回',
                 'mno_wb_vr_open|征 募 村 庄 士 兵',
@@ -933,7 +956,7 @@ function Apply-Patrol([string]$modDir) {
         }
     }
 
-    Write-ModpackLog ("[patrol] 巡逻队：招募 {0} 第纳尔 + {1} 驻军；拨兵 {2}；俘虏阈值 {3}；中心槽 {4}；村庄征募 {5} 第纳尔/名；驻军调出/留兵驻守（脚本 +3，菜单 +2）" -f $cost, $garrisonRecruit, $refill, $threshold, $slotCenter, $vrCost)
+    Write-ModpackLog ("[patrol] 巡逻队：招募 {0} 第纳尔 + {1} 驻军；拨兵 {2}；俘虏阈值 {3}；中心槽 {4}；村庄征募 {5} 第纳尔/名；调出驻军/留兵驻守/一键升级固定路线（脚本 +4，菜单 +3）" -f $cost, $garrisonRecruit, $refill, $threshold, $slotCenter, $vrCost)
 }
 
 # ---------- 领主贷款 ----------

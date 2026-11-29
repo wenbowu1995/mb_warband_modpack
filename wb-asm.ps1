@@ -86,6 +86,10 @@ $script:OpArity = @{
     # 村庄征募（villagerecruit）
     'party_get_free_companions_capacity' = 2; 'party_slot_ge' = 3
     'str_store_troop_name_by_count' = 3; 'val_min' = 2
+    # WSE2 扩展（一键升级；id 见 WSE2 SDK header_operations_addon.py）
+    'party_stack_get_experience' = 3
+    'party_stack_get_num_upgradeable' = 3
+    'party_stack_upgrade' = 4
 }
 
 # 别名（header 里写成表达式而不是数字的）
@@ -138,6 +142,11 @@ foreach ($line in [IO.File]::ReadAllLines($hdr, [Text.Encoding]::UTF8)) {
         $opName2Id[$Matches[1]] = [int]$Matches[2]
     }
 }
+# WSE2 SDK 扩展 opcode：主 header_operations.py 里没有，id 来自 WSE2 SDK 的
+# header_operations_addon.py（固定值，模块用 WSE2 启动时可用）
+$opName2Id['party_stack_get_experience'] = 3900
+$opName2Id['party_stack_get_num_upgradeable'] = 3901
+$opName2Id['party_stack_upgrade'] = 3905
 
 $out = New-Object System.Collections.Generic.List[string]
 $pendingName = $null
