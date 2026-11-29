@@ -268,89 +268,47 @@ try_begin
   try_end
 try_end
 
-# ---------- 内部：留兵驻守是否可用（reg0 = 1 可用；0 = 队里只有一个等级档） ----------
+# ---------- 内部：一键驻军是否可用（reg0 = 1 玩家队伍里还有普通兵） ----------
 : wb_troop_keep_status
 store_script_param :l0 1
 assign reg0 0
-party_get_num_companion_stacks :l3 p_main_party
-assign :l1 999999
-assign :l2 -1
-try_for_range :l4 0 :l3
-  party_stack_get_troop_id :l5 p_main_party :l4
-  neg|troop_is_hero :l5
-  party_stack_get_size :l6 p_main_party :l4
-  gt :l6 0
-  store_character_level :l7 :l5
-  try_begin
-    lt :l7 :l1
-    assign :l1 :l7
-  try_end
-  try_begin
-    gt :l7 :l2
-    assign :l2 :l7
-  try_end
-try_end
 try_begin
-  ge :l2 1
-  lt :l1 :l2
   party_slot_eq :l0 7 trp_player
-  assign reg0 1
+  party_get_num_companion_stacks :l3 p_main_party
+  try_for_range :l4 0 :l3
+    party_stack_get_troop_id :l5 p_main_party :l4
+    neg|troop_is_hero :l5
+    party_stack_get_size :l6 p_main_party :l4
+    gt :l6 0
+    assign reg0 1
+  try_end
 try_end
 
-# ---------- 留兵驻守：玩家队伍 → 城镇驻军，只移走等级最高的那一档 ----------
-#   参数 1 = 城镇 party；reg0 = 实际留兵数
-#   队伍里只有一个等级档时不动（避免把整支队伍都放进城），提示 32
+# ---------- 一键驻军（全部兵力）：玩家队伍所有普通兵 → 城镇驻军，不看等级/数量档 ----------
+#   参数 1 = 城镇 party；reg0 = 实际驻军人数；英雄/同伴留在玩家队伍
 : wb_troop_keep
 store_script_param :l0 1
 assign reg0 0
 try_begin
   party_slot_eq :l0 7 trp_player
   party_get_num_companion_stacks :l3 p_main_party
-  assign :l1 999999
-  assign :l2 -1
-  try_for_range :l4 0 :l3
-    party_stack_get_troop_id :l5 p_main_party :l4
-    neg|troop_is_hero :l5
-    party_stack_get_size :l6 p_main_party :l4
-    gt :l6 0
-    store_character_level :l7 :l5
-    try_begin
-      lt :l7 :l1
-      assign :l1 :l7
-    try_end
-    try_begin
-      gt :l7 :l2
-      assign :l2 :l7
-    try_end
+  # 倒序遍历：移走 stack 不影响尚未处理的更小索引
+  assign :l4 :l3
+  try_for_range :l5 0 :l3
+    val_sub :l4 1
+    party_stack_get_troop_id :l6 p_main_party :l4
+    neg|troop_is_hero :l6
+    party_stack_get_size :l7 p_main_party :l4
+    gt :l7 0
+    party_remove_members p_main_party :l6 :l7
+    party_add_members :l0 :l6 :l7
+    val_add reg0 :l7
   try_end
   try_begin
-    lt :l1 :l2
-    # 倒序遍历：移走/并入新 stack 不影响尚未处理的更小索引
-    party_get_num_companion_stacks :l3 p_main_party
-    assign :l4 :l3
-    try_for_range :l5 0 :l3
-      val_sub :l4 1
-      party_stack_get_troop_id :l6 p_main_party :l4
-      neg|troop_is_hero :l6
-      party_stack_get_size :l7 p_main_party :l4
-      gt :l7 0
-      store_character_level :l8 :l6
-      eq :l8 :l2
-      party_remove_members p_main_party :l6 :l7
-      party_add_members :l0 :l6 :l7
-      val_add reg0 :l7
-    try_end
-    try_begin
-      gt reg0 0
-      str_store_party_name s55 :l0
-      assign {{MSG_T}} 31
-      assign {{MSG_A}} reg0
-    try_end
-  else_try
-    try_begin
-      gt :l2 0
-      assign {{MSG_T}} 32
-    try_end
+    gt reg0 0
+    str_store_party_name s55 :l0
+    assign {{MSG_T}} 31
+    assign {{MSG_A}} reg0
   try_end
 try_end
 

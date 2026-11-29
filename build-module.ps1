@@ -875,7 +875,7 @@ function Apply-Patrol([string]$modDir) {
         @('31', '2', $REG0, '1')
     )
     $a7 = '1 2 ' + $tagOf['wb_troop_keep'] + ' ' + $townVar
-    $cityOpts.Add('mno_wb_troop_keep ' + $c7.Count + ' ' + (($c7 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Leave_highest_level_troops_to_garrison 1 ' + $a7 + ' .')
+    $cityOpts.Add('mno_wb_troop_keep ' + $c7.Count + ' ' + (($c7 | ForEach-Object { $_ -join ' ' }) -join ' ') + ' Stow_all_troops_in_garrison 1 ' + $a7 + ' .')
 
     # 4.2a2) 一键升级（固定路线）：只升经验够的兵，分支按六国终极兵种固定
     # 单条件时用一元逗号阻止 @() 把内层数组压平（否则条件数会变成 5，菜单加载 OOM）
@@ -942,7 +942,7 @@ function Apply-Patrol([string]$modDir) {
                 'mno_wb_sell_prisoners|卖 出 全 部 俘 虏',
                 'mno_wb_patrol_dismiss|解 散 巡 逻 队',
                 'mno_wb_troop_pull|调 出 驻 军 （ 优 先 低 等 级 ， 加 满 为 止 ）',
-                'mno_wb_troop_keep|留 兵 驻 守 （ 只 留 最 高 等 级 ）',
+                'mno_wb_troop_keep|一 键 驻 军 （ 全 部 兵 力 ）',
                 'mno_wb_troop_upgrade|一 键 升 级 （ 固 定 路 线 ）',
                 'mno_wb_patrol_mgmt|队 伍 管 理',
                 'mno_wb_patrol_back|返 回',
