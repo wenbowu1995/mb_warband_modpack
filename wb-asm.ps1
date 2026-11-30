@@ -62,6 +62,7 @@ $script:OpArity = @{
     'store_character_level' = 2
     'party_get_slot' = 3; 'party_set_slot' = 3; 'party_slot_eq' = 3
     'store_troop_faction' = 2; 'troop_slot_eq' = 3; 'faction_slot_eq' = 3
+    'troop_get_slot' = 3; 'troop_set_slot' = 3
     'troop_set_note_available' = 2; 'troop_set_auto_equip' = 2
     'store_random_in_range' = 3; 'game_get_reduce_campaign_ai' = 1
     'hero_can_join' = 1
@@ -90,6 +91,9 @@ $script:OpArity = @{
     'party_stack_get_experience' = 3
     'party_stack_get_num_upgradeable' = 3
     'party_stack_upgrade' = 4
+    # 历练召回清理调解任务
+    'check_quest_active' = 1; 'cancel_quest' = 1
+    'quest_slot_eq' = 3; 'quest_set_slot' = 3
 }
 
 # 别名（header 里写成表达式而不是数字的）

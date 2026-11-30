@@ -16,6 +16,8 @@
 #   {{REL_CHG}}          troop_change_relation_with_troop 脚本 tag
 #   {{CREATE_HERO}}      create_kingdom_hero_party 脚本 tag
 #   {{OUT_FACTION}}      g_wb_outland_faction 变量 token
+#   {{QST_DISPUTE}}      qst_resolve_dispute 任务 tag
+#   {{DISPUTE_VAR}}      g_minister_notification_quest 变量 token
 
 : wb_drill_can_return
 store_script_param :l0 1
@@ -64,6 +66,30 @@ troop_set_slot :l0 12 -1
 troop_set_auto_equip :l0 0
 party_add_members p_main_party :l0 1
 troop_set_note_available :l0 1
+# 调解纠纷任务若指向这个同伴：未接的清掉大臣待接记录，已接的取消任务。
+# （同伴归队后在队伍里，无法像领主那样对话调解；不清理会把任务卡死）
+assign :l3 0
+try_begin
+  quest_slot_eq {{QST_DISPUTE}} 2 :l0
+  assign :l3 1
+else_try
+  quest_slot_eq {{QST_DISPUTE}} 4 :l0
+  assign :l3 1
+try_end
+try_begin
+  eq :l3 1
+  try_begin
+    check_quest_active {{QST_DISPUTE}}
+    cancel_quest {{QST_DISPUTE}}
+  else_try
+    try_begin
+      eq {{DISPUTE_VAR}} {{QST_DISPUTE}}
+      assign {{DISPUTE_VAR}} 0
+    try_end
+    quest_set_slot {{QST_DISPUTE}} 2 -1
+    quest_set_slot {{QST_DISPUTE}} 4 -1
+  try_end
+try_end
 
 : wb_drill_finish
 # 对话只设了 pending；触发器只在大地图跑（菜单中时间暂停），这里直接执行归队。

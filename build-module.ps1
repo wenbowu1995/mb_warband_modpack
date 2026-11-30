@@ -3173,6 +3173,17 @@ function Apply-Drill([string]$modDir) {
     $varMsgT = [string]([int64]144115188075855872 + $idx['g_wb_msg_type'])
     $varMsgA = [string]([int64]144115188075855872 + $idx['g_wb_msg_arg1'])
     $varMsgA2 = [string]([int64]144115188075855872 + $idx['g_wb_msg_arg2'])
+    $varMinisterQuest = [string]([int64]144115188075855872 + $idx['g_minister_notification_quest'])
+
+    # 调解纠纷任务（qst_resolve_dispute）的 tag：召回同伴时若任务对象是他，作废任务
+    $qPath = Join-Path $modDir 'quests.txt'
+    $qRows = @([IO.File]::ReadAllText($qPath, $enc) -split "\r?\n")
+    $qDisputeIdx = -1
+    for ($i = 2; $i -lt $qRows.Count; $i++) {
+        if ($qRows[$i] -match '^qst_resolve_dispute\s') { $qDisputeIdx = $i - 2; break }
+    }
+    if ($qDisputeIdx -lt 0) { throw 'quests.txt 里找不到 qst_resolve_dispute' }
+    $qDisputeTag = [string]([int64]504403158265495552 + [int64]$qDisputeIdx)
 
     # 对话状态：lord_talk（归队入口）、member_question_2（同伴"我想问你些事"之后的选项）
     $dsPath = Join-Path $modDir 'dialog_states.txt'
@@ -3211,7 +3222,7 @@ function Apply-Drill([string]$modDir) {
     $finTag = [string]($TAG_SCRIPT + $n + 2)
     $sendTag = [string]($TAG_SCRIPT + $n + 3)
     $probeTag = [string]($TAG_SCRIPT + $n + 4)
-    $body = $body -replace '\{\{PLAYERS_KINGDOM\}\}', $varPK -replace '\{\{DRILL_PENDING\}\}', $varPending -replace '\{\{DRILL_RETURN\}\}', $retTag -replace '\{\{WB_MSG_TYPE\}\}', $varMsgT -replace '\{\{WB_MSG_ARG1\}\}', $varMsgA -replace '\{\{WB_MSG_ARG2\}\}', $varMsgA2 -replace '\{\{REL_CHG\}\}', $relTag -replace '\{\{CREATE_HERO\}\}', $createTag
+    $body = $body -replace '\{\{PLAYERS_KINGDOM\}\}', $varPK -replace '\{\{DRILL_PENDING\}\}', $varPending -replace '\{\{DRILL_RETURN\}\}', $retTag -replace '\{\{WB_MSG_TYPE\}\}', $varMsgT -replace '\{\{WB_MSG_ARG1\}\}', $varMsgA -replace '\{\{WB_MSG_ARG2\}\}', $varMsgA2 -replace '\{\{REL_CHG\}\}', $relTag -replace '\{\{CREATE_HERO\}\}', $createTag -replace '\{\{QST_DISPUTE\}\}', $qDisputeTag -replace '\{\{DISPUTE_VAR\}\}', $varMinisterQuest
     if (($body -join "`n") -match '\{\{') { throw '历练脚本还有未替换的占位符' }
     while ($scLines.Count -ge 1 -and $scLines[$scLines.Count - 1] -eq '') { $scLines = $scLines[0..($scLines.Count - 2)] }
     $scLines[1] = [string]($n + 5)
